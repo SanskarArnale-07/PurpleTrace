@@ -1,4 +1,5 @@
 /lab.yaml
 /lab.yaml.confirmed
+/lab.sqlite3*
 __pycache__/
 .pytest_cache/

@@ -1,6 +1,6 @@
 # PurpleTrace
 
-## Feature 1 — Safe Test Lab (in progress)
+## Feature 1 — Safe Test Lab
 
 ### Step 1 — Check a proposed configuration
 
@@ -142,13 +142,46 @@ edits that change the fingerprint or timestamp invalidate the match too.
 Deleting the record revokes confirmation. This local record can be edited
 by anyone with file access and has no expiry or user identity.
 
-Both developers should use require_confirmation(path) before starting a
-future session. It returns the checked settings or raises an error. Use
+Session start calls require_confirmation(path) before inserting a row.
+It returns the checked settings or raises an error. Use
 those returned settings for the session. Run python -m pytest -q to exercise
 the prompts, declined answers, successful confirmation and stale settings
-in test_cli.py. No VM connections or sessions are started.
+in test_cli.py. Confirmation never contacts the VM or starts a session.
 
-### Remaining work
+### Step 5 — Record testing sessions
 
-4. Record session start, stop and history in SQLite. Future activity records
-   and timeline events can use the session ID to link evidence to reports.
+From the same directory as lab.yaml, review lab status and run lab confirm
+if needed. Then use these commands in PowerShell.
+
+```powershell
+python main.py lab session start
+python main.py lab session history
+python main.py lab session stop
+python main.py lab session history
+```
+
+Start requires valid settings and both current manual confirmations. It
+records a time window only. You still operate the VM yourself. Stop closes
+the active record. History lists the newest ID first with the original VM
+name, target, status and UTC times (+00:00). Stop and history work even if
+the configuration is missing. Editing settings during a session leaves its
+original snapshot intact. Stop and confirm the new settings before restarting.
+
+main.py groups the commands under lab session. lab_sessions.py uses Python's
+built-in sqlite3 library, so there is no separate database server to install.
+It creates lab.sqlite3 in the working directory. The database and its
+temporary files are ignored by Git in the project root. Keep this file to
+preserve history. Each folder has its own session IDs.
+
+Both developers should understand how SQLite records a session. One row
+holds an integer ID, all five settings as JSON, a start time and an optional
+stop time. An empty SQL stop value (NULL) means active. A unique index limits
+the table to one active row. BEGIN IMMEDIATE reserves the writer before
+checking the current state. A successful transaction commits the change and
+an exception rolls it back. Closing the terminal leaves the session active
+until someone runs stop. There is no automatic timeout or continuous VM check.
+
+Run python -m pytest -q test_sessions.py for the session workflow or
+python -m pytest -q for the full suite. Tests use temporary folders. Future
+activity records and timeline events can use the session ID to link evidence
+to reports within this database.

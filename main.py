@@ -1,3 +1,5 @@
+import json
+import sqlite3
 from pathlib import Path
 
 import typer
@@ -6,11 +8,14 @@ from pydantic import ValidationError
 
 from lab_config import LabConfig
 from lab_safety import is_confirmed, review
+from lab_sessions import session_history, start_session, stop_session
 from lab_storage import confirmation_path, load_config, save_config, update_config
 
 app = typer.Typer()
 lab = typer.Typer(help="Manage local lab settings.")
 app.add_typer(lab, name="lab")
+session = typer.Typer(help="Record local testing sessions.")
+lab.add_typer(session, name="session")
 CONFIG = Path("lab.yaml")
 
 
@@ -100,6 +105,31 @@ def status():
     typer.echo("Unverified: actual VM settings, isolation, reachability and authorization.")
 
 
+@session.command()
+def start():
+    """Start a session for the confirmed configuration."""
+    typer.echo(f"Started session {start_session(CONFIG)}.")
+
+
+@session.command()
+def stop():
+    """End the active session."""
+    typer.echo(f"Stopped session {stop_session(CONFIG)}.")
+
+
+@session.command()
+def history():
+    """List sessions newest first with UTC timestamps."""
+    rows = session_history(CONFIG)
+    if not rows:
+        typer.echo("No sessions recorded.")
+    for row in rows:
+        settings = json.loads(row["settings"])
+        state = "Stopped" if row["stopped"] else "Active"
+        typer.echo(f"#{row['id']} {state} | {settings['name']} | {settings['target']}")
+        typer.echo(f"  Start: {row['started']}  Stop: {row['stopped'] or '-'}")
+
+
 def main():
     try:
         app()
@@ -111,7 +141,7 @@ def main():
         message = str(error)
     except yaml.YAMLError as error:
         message = f"Invalid YAML in lab.yaml: {error}"
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, sqlite3.Error) as error:
         message = str(error)
     else:
         return
