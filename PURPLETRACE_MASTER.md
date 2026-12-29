@@ -83,12 +83,45 @@ Both developers should understand these rules in lab_storage.py.
 
 test_lab_storage.py uses pytest's tmp_path to keep test files separate.
 Run python -m pytest -q test_lab_storage.py to check storage alone.
-The future CLI will use these functions to show and confirm changes.
+The CLI uses these functions to show and confirm changes.
 Loading a file still gives only user declarations.
+
+### Step 3 — Manage the lab from a terminal
+
+From the project folder run python -m pip install -r requirements.txt.
+In main.py, Typer groups functions under lab. Each @lab.command() registers
+a function by name. The Boolean option --edit switches editing on. Typer
+uses the function descriptions for help and collects answers with prompts.
+
+```powershell
+python main.py lab --help
+python main.py lab init
+python main.py lab config
+python main.py lab config --edit
+python main.py lab status
+```
+
+Init creates lab.yaml in the current directory after confirmation. If it
+already exists, go straight to config. Enter the VM name, target and subnet
+from your own lab. Ubuntu and host-only are fixed assumptions for this version.
+Config displays all five fields. With --edit, press Enter to keep a field.
+Review the proposed settings and type y to save. The default answer is no.
+
+Status separates three kinds of information.
+
+- Manually configured shows the five declarations from the file.
+- Verified locally means the YAML parsed, the fields passed LabConfig and
+  the target fits the declared subnet and passes the host address checks.
+- Unverified covers the real VM settings, isolation, reachability and
+  permission to test. These commands send no network traffic to the VM.
+
+Both developers should understand that a successful status only checks the
+file. Errors print to standard error and return exit code 1 for configuration
+failures. Run python -m pytest -q for all tests. test_cli.py runs main.py
+in temporary folders with scripted keyboard input to check the user workflow.
 
 ### Remaining work
 
-2. Add Typer commands for setup and inspection. Label user declarations and software checks.
 3. Require authorization and isolation confirmations for the current configuration.
 4. Record session start, stop and history in SQLite. Future activity records
    and timeline events can use the session ID to link evidence to reports.
