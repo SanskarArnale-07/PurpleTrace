@@ -120,8 +120,35 @@ file. Errors print to standard error and return exit code 1 for configuration
 failures. Run python -m pytest -q for all tests. test_cli.py runs main.py
 in temporary folders with scripted keyboard input to check the user workflow.
 
+### Step 4 — Confirm permission and network isolation
+
+Run python main.py lab confirm and review all five displayed settings.
+Check that you own the target or have permission for the proposed test.
+In VirtualBox, check every enabled adapter and verify that the VM is isolated
+from external networks. If unsure, answer no. Both questions default to no.
+Starting a new review clears the previous answers. Only two yes answers
+and an unchanged configuration allow the command to save confirmation.
+
+Run python main.py lab status to see the result. A successful status command
+can still say Unconfirmed. Manual answers cannot independently prove permission
+or isolation. Repeat confirmation whenever the real environment changes,
+even if the file stays the same.
+
+In lab_safety.py, review validates the YAML and calculates a fingerprint
+using Python's built-in hashlib and the file modification time. The local
+lab.yaml.confirmed file stores this version after both answers. Git ignores
+it. lab_storage.py clears the record on creation or a saved change. External
+edits that change the fingerprint or timestamp invalidate the match too.
+Deleting the record revokes confirmation. This local record can be edited
+by anyone with file access and has no expiry or user identity.
+
+Both developers should use require_confirmation(path) before starting a
+future session. It returns the checked settings or raises an error. Use
+those returned settings for the session. Run python -m pytest -q to exercise
+the prompts, declined answers, successful confirmation and stale settings
+in test_cli.py. No VM connections or sessions are started.
+
 ### Remaining work
 
-3. Require authorization and isolation confirmations for the current configuration.
 4. Record session start, stop and history in SQLite. Future activity records
    and timeline events can use the session ID to link evidence to reports.

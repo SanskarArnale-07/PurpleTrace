@@ -8,6 +8,10 @@ import yaml
 from lab_config import LabConfig
 
 
+def confirmation_path(path: Path) -> Path:
+    return path.with_name(path.name + ".confirmed")
+
+
 def load_config(path: Path) -> LabConfig:
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
     return LabConfig.model_validate(data)
@@ -22,6 +26,7 @@ def _serialize(config: LabConfig) -> str:
 def save_config(path: Path, config: LabConfig) -> None:
     content = _serialize(config)
     with path.open("x", encoding="utf-8") as file:
+        confirmation_path(path).unlink(missing_ok=True)
         file.write(content)
 
 
@@ -37,6 +42,7 @@ def update_config(path: Path, expected: LabConfig, **changes) -> LabConfig:
         if load_config(path) != expected:
             raise ValueError("Lab settings changed. Reload before updating.")
         if updated != expected:
+            confirmation_path(path).unlink(missing_ok=True)
             temporary.replace(path)
     finally:
         temporary.unlink(missing_ok=True)

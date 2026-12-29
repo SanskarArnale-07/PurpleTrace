@@ -5,7 +5,8 @@ import yaml
 from pydantic import ValidationError
 
 from lab_config import LabConfig
-from lab_storage import load_config, save_config, update_config
+from lab_safety import is_confirmed, review
+from lab_storage import confirmation_path, load_config, save_config, update_config
 
 app = typer.Typer()
 lab = typer.Typer(help="Manage local lab settings.")
@@ -45,7 +46,7 @@ def init():
     show(settings)
     if typer.confirm("Create lab.yaml?", default=False):
         save_config(CONFIG, settings)
-        typer.echo("Created lab.yaml.")
+        typer.echo("Created lab.yaml. Run python main.py lab confirm.")
     else:
         typer.echo("Cancelled.")
 
@@ -63,16 +64,39 @@ def config(edit: bool = typer.Option(False, "--edit", help="Review and confirm e
         show(proposed)
         if typer.confirm("Replace lab.yaml with these settings?", default=False):
             update_config(CONFIG, current, **proposed.model_dump())
-            typer.echo("Updated lab.yaml.")
+            typer.echo("Updated lab.yaml. Run python main.py lab confirm again.")
         else:
             typer.echo("Cancelled.")
 
 
 @lab.command()
+def confirm():
+    """Renew both manual confirmations for this lab."""
+    settings, version = review(CONFIG)
+    show(settings)
+    record = confirmation_path(CONFIG)
+    record.unlink(missing_ok=True)
+    authorized = typer.confirm("Do you own or have permission to test this target within this scope?", default=False)
+    isolated = typer.confirm("Have you checked that the VM is isolated on host-only networking with no external connection?", default=False)
+    if not (authorized and isolated):
+        raise ValueError("Both confirmations are required. Lab unconfirmed.")
+    if review(CONFIG)[1] != version:
+        raise ValueError("Settings changed. Run lab confirm again.")
+    with record.open("xb") as file:
+        file.write(version.encode("ascii"))
+    typer.echo("Authorization and isolation confirmed by you for this configuration.")
+
+
+@lab.command()
 def status():
     """Check the local configuration without contacting the VM."""
-    show(load_config(CONFIG))
+    settings, version = review(CONFIG)
+    show(settings)
     typer.echo("Verified locally: YAML parsed, settings valid, target is a host in the declared subnet.")
+    if is_confirmed(CONFIG, version):
+        typer.echo("Manually confirmed: authorization and isolation for this file version.")
+    else:
+        typer.echo("Unconfirmed: run python main.py lab confirm.")
     typer.echo("Unverified: actual VM settings, isolation, reachability and authorization.")
 
 
