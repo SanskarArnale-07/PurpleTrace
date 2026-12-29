@@ -2,6 +2,23 @@
 
 ## Feature 1 — Safe Test Lab
 
+### Definition of Done review
+
+The initial Lab Manager passed its CLI review on Windows. Run
+python -m pytest -q test_feature_one.py to repeat the full workflow in a
+temporary folder. The complete suite passed 23 tests. The scripted answers
+apply only to test data. The developers still configure and check the real VM.
+
+| Requirement | Review result |
+| --- | --- |
+| Configure a lab | Init created one Ubuntu host-only lab and refused a second creation. |
+| Save and retrieve | Separate commands read the saved YAML and edited the target. |
+| Inspect settings | Config showed the target. Status distinguished manual confirmation from local checks. |
+| Enforce safety | Missing, declined and stale confirmations blocked start. Duplicate fields and unrestricted scope failed validation. |
+| Start and stop | Two sessions completed. A second simultaneous active session was blocked. |
+| Keep history | History showed the newest session first. SQLite retained both original targets and start and stop times. |
+| Test and document | test_feature_one.py exercises the CLI. Steps 1 through 5 explain setup and limitations. |
+
 ### Step 1 — Check a proposed configuration
 
 Both developers should understand how a setting becomes a checked Python value.
@@ -44,8 +61,10 @@ lab = LabConfig(
 print(lab)
 ```
 
-All values are manual declarations. A user can supply a broad or public
-subnet. Even a private address inside the declared range proves neither
+All values are manual declarations. For this initial host-only lab, choose
+the actual lab subnet entirely within 10.0.0.0/8, 172.16.0.0/12 or
+192.168.0.0/16. Existing files outside these ranges now fail validation.
+Even a private address inside the declared range proves neither
 isolation nor authorization. This step runs entirely in memory and makes
 no network connections. The developers configure VirtualBox themselves.
 
@@ -71,7 +90,9 @@ Both developers should understand these rules in lab_storage.py.
 
 - Save uses exclusive creation (x). If lab.yaml exists, Python raises
   FileExistsError. Load it and review the settings before updating.
-- Load uses safe_load to read ordinary YAML data. LabConfig checks the
+- Load and safety review share LabLoader, a PyYAML SafeLoader subclass.
+  It rejects duplicate fields so a second target cannot hide the first.
+  LabConfig checks the
   result every time. Missing files raise FileNotFoundError, broken YAML
   raises yaml.YAMLError and invalid settings raise ValidationError.
 - Update merges the requested fields with the reviewed settings and validates

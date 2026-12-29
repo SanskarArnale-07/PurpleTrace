@@ -4,17 +4,15 @@ import os
 from hashlib import sha256
 from pathlib import Path
 
-import yaml
-
 from lab_config import LabConfig
-from lab_storage import confirmation_path
+from lab_storage import confirmation_path, parse_config
 
 
 def review(path: Path) -> tuple[LabConfig, str]:
     with path.open("rb") as file:
         content = file.read()
         modified = os.fstat(file.fileno()).st_mtime_ns
-    settings = LabConfig.model_validate(yaml.safe_load(content.decode("utf-8")))
+    settings = parse_config(content)
     return settings, f"{modified}:{sha256(content).hexdigest()}"
 
 
